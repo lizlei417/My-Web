@@ -2,8 +2,6 @@
   if (window.PortalAccountData) return;
 
   const TABLE_NAME = "portal_user_data";
-  const currentScriptUrl = document.currentScript?.src || new URL("account-data.js", window.location.href).href;
-  const portalRoot = new URL("./", currentScriptUrl);
   const rememberedUserAtBoot = (() => {
     try {
       return localStorage.getItem("portalCurrentUserId") || "";
@@ -19,49 +17,16 @@
   const subscribers = new Set();
   const stickyKeys = new Set(["home.sticky.active", "home.sticky.archive"]);
   const stickyJobs = new Map();
-  let client = null;
+  // Every entry page loads the same-origin SDK and config before this script.
+  const config = window.SUPABASE_CONFIG || {};
+  const client = window.__portalAccountDataClient || (window.supabase?.createClient && config.url && config.anonKey
+    ? window.supabase.createClient(config.url, config.anonKey)
+    : null);
+  if (client) window.__portalAccountDataClient = client;
   let currentUser = null;
   let lastReadyUserId = "";
   let syncVersion = 0;
-  let dependencyPromise = null;
   let bootPromise = null;
-
-  const loadScript = (src) => new Promise((resolve) => {
-    const absolute = new URL(src, portalRoot).href;
-    const existing = [...document.scripts].find((script) => script.src === absolute);
-    if (existing) {
-      if (existing.dataset.loaded === "true" || (src.includes("supabase-js") && window.supabase)) {
-        resolve(true);
-        return;
-      }
-      existing.addEventListener("load", () => resolve(true), { once: true });
-      existing.addEventListener("error", () => resolve(false), { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = absolute;
-    script.addEventListener("load", () => {
-      script.dataset.loaded = "true";
-      resolve(true);
-    }, { once: true });
-    script.addEventListener("error", () => resolve(false), { once: true });
-    document.head.appendChild(script);
-  });
-
-  const ensureDependencies = () => {
-    if (dependencyPromise) return dependencyPromise;
-    dependencyPromise = (async () => {
-      if (!window.SUPABASE_CONFIG) await loadScript("supabase-config.js");
-      if (!window.supabase) await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
-      const config = window.SUPABASE_CONFIG || {};
-      if (!window.supabase || !config.url || !config.anonKey) return null;
-      client = window.__portalAccountDataClient
-        || window.supabase.createClient(config.url, config.anonKey);
-      window.__portalAccountDataClient = client;
-      return client;
-    })();
-    return dependencyPromise;
-  };
 
   const mappingsFor = (userId) => [
     { cloudKey: "theme", localKey: "theme", legacy: true },
@@ -302,8 +267,7 @@
     }
     if (lastReadyUserId === user.id && currentUser?.id === user.id) return;
 
-    const activeClient = await ensureDependencies();
-    if (!activeClient || version !== syncVersion) return;
+    if (!client) return;
     currentUser = user;
     const localIdentityChanged = localStorage.getItem("portalCurrentUserId") !== user.id;
     originalSetItem.call(localStorage, "portalCurrentUserId", user.id);
@@ -316,7 +280,7 @@
     });
     notify({ state: "syncing", user });
 
-    const { data, error } = await activeClient
+    const { data, error } = await client
       .from(TABLE_NAME)
       .select("data_key,value_text")
       .eq("user_id", user.id);
@@ -365,7 +329,7 @@
     });
 
     if (migrations.length) {
-      const { error: migrationError } = await activeClient
+      const { error: migrationError } = await client
         .from(TABLE_NAME)
         .upsert(migrations, { onConflict: "user_id,data_key" });
       if (version !== syncVersion) return;
@@ -394,14 +358,13 @@
   const boot = () => {
     if (bootPromise) return bootPromise;
     bootPromise = (async () => {
-      const activeClient = await ensureDependencies();
-      if (!activeClient) {
+      if (!client) {
         notify({ state: "unconfigured" });
         return null;
       }
-      const { data } = await activeClient.auth.getSession();
+      const { data } = await client.auth.getSession();
       await syncForUser(data?.session?.user || null);
-      activeClient.auth.onAuthStateChange((_event, session) => {
+      client.auth.onAuthStateChange((_event, session) => {
         syncForUser(session?.user || null);
       });
       return currentUser;

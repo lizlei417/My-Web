@@ -1160,10 +1160,10 @@
     </div>
   </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="vendor/supabase-js-2.121.0.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="account-data.js?v=20261019-2"></script>
-  <script src="music/player.js?v=20260827-2"></script>
+  <script src="account-data.js?v=20261228-1"></script>
+  <script src="music/player.js?v=20261228-1"></script>
   <script>
     (() => {
       const frame = document.getElementById("portalFrame");
@@ -1206,7 +1206,7 @@
       const gardenDialogCancel = document.querySelector(".garden-dialog-cancel");
       const gardenDialogConfirm = document.querySelector(".garden-dialog-confirm");
       const config = window.SUPABASE_CONFIG || {};
-      const authClient = window.__portalAccountDataClient || (window.supabase && config.url && config.anonKey
+      const authClient = window.__portalAccountDataClient || (window.supabase?.createClient && config.url && config.anonKey
         ? window.supabase.createClient(config.url, config.anonKey)
         : null);
       window.portalSupabaseClient = authClient;
@@ -1939,7 +1939,10 @@
           return;
         }
         if (!authClient) {
-          setAccountMessage("Supabase 未配置", "请检查项目根目录的 supabase-config.js。");
+          setAccountMessage(
+            config.url && config.anonKey ? "登录组件加载失败" : "登录配置加载失败",
+            "请检查网络连接后刷新页面重试。"
+          );
           return;
         }
         const email = accountEmail.value.trim();

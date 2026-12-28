@@ -207,3 +207,21 @@ test('explicit confirmation reports cloud failure and success truthfully', async
   assert.equal(await a.refresh(), true);
   assert.equal(a.saved()[0].text, '46');
 });
+
+test('all portal pages load the bundled SDK and config before their account code', () => {
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const pages = ['index.html', 'v8.0/index.html', 'home', 'Habitat', 'collect', 'Note',
+    'bookkeeping', 'plan-journal', 'schedule'];
+  for (const page of pages) {
+    const file = page.endsWith('.html') ? path.join(root, page) : path.join(__dirname, page, 'index.html');
+    const html = fs.readFileSync(file, 'utf8');
+    const base = path.resolve(path.dirname(file), html.match(/<base href="([^"]+)"/)?.[1] || '.');
+    const scripts = [...html.matchAll(/<script src="([^"?]+)/g)].map(match => path.resolve(base, match[1]));
+    const sdk = scripts.findIndex(src => src.startsWith(path.join(__dirname, 'vendor', 'supabase-js-')));
+    const config = scripts.indexOf(path.join(__dirname, 'supabase-config.js'));
+    const app = scripts.indexOf(path.join(__dirname, page === 'schedule' ? 'schedule/app.js' : 'account-data.js'));
+    assert.ok(sdk >= 0 && sdk < config && config < app, page);
+    assert.ok(fs.existsSync(scripts[sdk]) && fs.existsSync(scripts[config]), page);
+  }
+});

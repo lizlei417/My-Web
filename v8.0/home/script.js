@@ -36,8 +36,14 @@
     const signOutMenuBtn = document.getElementById("signOutMenuBtn");
 
     const supabaseConfig = window.SUPABASE_CONFIG || {};
-    const hasSupabaseConfig = Boolean(supabaseConfig.url && supabaseConfig.anonKey && window.supabase);
-    const db = hasSupabaseConfig ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey) : null;
+    const hasSupabaseConfig = Boolean(supabaseConfig.url && supabaseConfig.anonKey && window.supabase?.createClient);
+    const db = window.__portalAccountDataClient || (hasSupabaseConfig
+      ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
+      : null);
+    const showLoginLoadError = () => setAccountMessage(
+      supabaseConfig.url && supabaseConfig.anonKey ? "登录组件加载失败" : "登录配置加载失败",
+      "请检查网络连接后刷新页面重试。"
+    );
     const GUEST_SESSION_KEY = "portalGuestSession";
     const FORCE_LOGOUT_KEY = "portalForceLoggedOut";
     const BUBBLE_INTRO_KEY = "portalBubbleIntroPending";
@@ -328,12 +334,12 @@
         return;
       }
 
-      if (!hasSupabaseConfig) {
+      if (!db) {
         if (!currentUser) {
           document.body.classList.add("logged-out");
           applyLoggedOutProfile();
         }
-        setAccountMessage("Supabase 未配置", "请检查项目根目录的 supabase-config.js。");
+        showLoginLoadError();
         accountSignUp.hidden = false;
         accountSignIn.hidden = false;
         accountEmail.hidden = false;
@@ -1023,7 +1029,7 @@
     });
 
     accountSignUp.addEventListener("click", async () => {
-      if (!db) return setAccountMessage("Supabase 未配置", "请检查项目根目录的 supabase-config.js。");
+      if (!db) return showLoginLoadError();
       const email = accountEmail.value.trim();
       const password = accountPassword.value;
       if (!email || !password) return setAccountMessage("请输入邮箱和密码", "注册需要邮箱和密码。");
@@ -1036,7 +1042,7 @@
     });
 
     accountSignIn.addEventListener("click", async () => {
-      if (!db) return setAccountMessage("Supabase 未配置", "请检查项目根目录的 supabase-config.js。");
+      if (!db) return showLoginLoadError();
       const email = accountEmail.value.trim();
       const password = accountPassword.value;
       if (!email || !password) return setAccountMessage("请输入邮箱和密码", "登录需要邮箱和密码。");

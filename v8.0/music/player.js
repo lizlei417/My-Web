@@ -274,7 +274,7 @@
       await loadScript(new URL("supabase-config.js", portalRoot).href);
     }
     if (!window.supabase) {
-      await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+      await loadScript(new URL("vendor/supabase-js-2.121.0.js", portalRoot).href);
     }
   };
 
